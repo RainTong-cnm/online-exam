@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线考试</title>
+    <!-- SheetJS -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
+        body { background: #f0f2f5; margin: 0; min-height: 100vh; display: flex; justify-content: center; padding: 20px; }
+        .exam-container { max-width: 1200px; width: 100%; background: white; border-radius: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.08); padding: 30px 35px; position: relative; }
+        h1 { font-size: 2.2rem; font-weight: 600; margin: 0 0 10px; background: linear-gradient(145deg,#1e2b3c,#0f1a26); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .info-bar { background: #e9ecf3; border-radius: 50px; padding: 12px 25px; margin-bottom: 25px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+        .name-dept { display: flex; gap: 30px; flex-wrap: wrap; }
+        .name-dept label { display: flex; align-items: center; gap: 8px; font-weight: 500; color: #0b1a2c; }
+        .name-dept input { padding: 8px 16px; border-radius: 40px; border: 1px solid #bcc9db; font-size: 0.95rem; width: 170px; }
+        .badge { background: #d4deec; padding: 5px 20px; border-radius: 40px; font-weight: 600; }
+        .badge span { color: #0a58ca; font-size: 1.5rem; margin-left: 10px; }
+        .toolbar { display: flex; gap: 15px; margin-bottom: 25px; flex-wrap: wrap; align-items: center; }
+        .btn { border: none; background: white; padding: 10px 24px; border-radius: 50px; font-weight: 600; font-size: 0.95rem; cursor: pointer; box-shadow: 0 4px 10px rgba(0,20,40,0.08); border: 1px solid #dde3e9; color: #1e2f40; transition: 0.15s; }
+        .btn-primary { background: #1e2f40; color: white; border: none; }
+        .btn-primary:hover { background: #2b3e54; transform: translateY(-2px); }
+        .btn-success { background: #2b8c5e; color: white; border: none; }
+        .btn-success:hover { background: #1e6a46; }
+        .btn-danger { background: #c73b3b; color: white; border: none; }
+        .btn-danger:hover { background: #a52e2e; }
+        .file-upload { background: #e3eaf1; border-radius: 50px; padding: 5px 20px; display: inline-flex; align-items: center; gap: 10px; }
+        .admin-panel { background: #f7f9fc; border-radius: 30px; padding: 20px; margin: 30px 0; border: 1px solid #cfddee; }
+        .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; }
+        .admin-table { width: 100%; border-collapse: collapse; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .admin-table th { background: #1e2f40; color: white; font-weight: 500; padding: 12px 8px; }
+        .admin-table td { padding: 10px 8px; border-bottom: 1px solid #dee7f0; text-align: center; }
+        .question-list { display: flex; flex-direction: column; gap: 18px; margin-top: 20px; }
+        .question-card { background: #fff; border: 1px solid #e2e9f2; border-radius: 24px; padding: 22px 28px; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+        .q-type { font-size:0.8rem; font-weight:700; background:#dde7f0; color:#1f3a5f; padding:4px 14px; border-radius:30px; }
+        .q-score { font-weight:600; background:#e0f0e9; padding:4px 14px; border-radius:30px; }
+        .q-text { font-size:1.18rem; margin:10px 0 15px; }
+        .options { display:flex; flex-wrap:wrap; gap:25px 40px; }
+        .option-item { display:flex; align-items:center; gap:8px; }
+        input[type="radio"], input[type="checkbox"] { width:18px; height:18px; }
+        .fill-input { width:100%; max-width:500px; padding:12px 18px; border:1px solid #cbd5e1; border-radius:40px; }
+        .judge-group { display:flex; gap:40px; }
+        .mark-correct { border-left:8px solid #2b8c5e; background:#f5fcf9; }
+        .mark-wrong { border-left:8px solid #b13e3e; background:#fef8f7; }
+        .placeholder-message { text-align: center; padding: 60px 20px; background: #f8fafd; border-radius: 40px; color: #617e9e; font-size: 1.3rem; border: 2px dashed #bdcfdf; }
+        .modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-card { background: white; border-radius: 40px; padding: 35px; width: 350px; box-shadow: 0 30px 50px rgba(0,0,0,0.3); }
+        .modal-card h3 { margin-top: 0; color: #1e2f40; }
+        .modal-card input { width:100%; padding:12px 18px; margin:10px 0; border-radius: 40px; border:1px solid #b0c4d9; font-size:1rem; }
+        .modal-actions { display: flex; gap:15px; justify-content: flex-end; margin-top: 20px; }
+        footer { margin-top:30px; color:#8a9bb0; text-align:right; }
+    </style>
+</head>
+<body>
+<div class="exam-container">
+    <h1>🔐 2026安规考试</h1>
+    <!-- 姓名 + 部门 -->
+    <div class="info-bar">
+        <div class="name-dept">
+            <label>姓　名 <input type="text" id="candidateName" placeholder="例如：张三"></label>
+            <label>部　门 <input type="text" id="candidateDept" placeholder="例如：研发部"></label>
+        </div>
+        <div class="badge" id="totalScoreDisplay">总分 <span>100</span></div>
+    </div>
+
+    <!-- 工具栏 (重新抽卷按钮已移除) -->
+    <div class="toolbar">
+        <button class="btn btn-success" id="startExamBtn">📝 开始考试</button>
+        <button class="btn btn-outline" id="submitBtn" disabled>✅ 提交并保存成绩</button>
+        <button class="btn btn-outline" id="viewAdminBtn">📋 后台管理</button>
+        <div class="file-upload" id="fileUploadArea">
+            <span>📂 导入题库:</span>
+            <input type="file" id="xlsxUpload" accept=".xlsx, .xls">
+        </div>
+        <button class="btn btn-outline" id="downloadTemplateBtn">📥 模板</button>
+    </div>
+
+    <!-- 后台管理面板 (需登录) -->
+    <div id="adminPanel" class="admin-panel" style="display: none;">
+        <div class="admin-header">
+            <h3>📊 所有考生成绩</h3>
+            <div>
+                <button class="btn btn-primary" id="exportScoresBtn">导出成绩 (XLSX)</button>
+                <button class="btn btn-danger" id="clearHistoryBtn">清空记录</button>
+                <button class="btn btn-outline" id="hideAdminBtn">返回考试</button>
+                <button class="btn btn-outline" id="logoutAdminBtn">退出后台</button>
+            </div>
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="admin-table" id="scoreTable">
+                <thead><tr><th>姓名</th><th>部门</th><th>得分</th><th>总分</th><th>时间</th></tr></thead>
+                <tbody id="scoreTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 试卷容器 -->
+    <div id="paperContainer" class="question-list">
+        <div class="placeholder-message">👆 请先填写姓名和部门，然后点击「开始考试」</div>
+    </div>
+    <footer>—— 提交后自动退出，题库仅需上传一次永久使用 ——</footer>
+
+    <!-- 登录模态框 (不预填账号密码) -->
+    <div id="loginModal" class="modal-overlay" style="display: none;">
+        <div class="modal-card">
+            <h3>后台管理登录</h3>
+            <input type="text" id="loginUsername" placeholder="账号">
+            <input type="password" id="loginPassword" placeholder="密码">
+            <div class="modal-actions">
+                <button class="btn btn-outline" id="loginCancelBtn">取消</button>
+                <button class="btn btn-primary" id="loginConfirmBtn">登录</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    // ---------- 全局变量 ----------
+    let bank = { single: [], multiple: [], judge: [], fill: [] };
+    let currentPaper = [];
+    let isLoggedIn = false;
+    const config = { single: 25, multiple: 5, judge: 10, fill: 10 }; // 总分100
+    let scoreRecords = [];
+
+    // ---------- 存储相关键名 ----------
+    const BANK_STORAGE_KEY = 'exam_bank';           // 永久题库存储
+    const RECORDS_KEY = 'exam_records';             // 成绩记录
+
+    function getPaperKey(name, dept) { return `paper_${name}_${dept}`; }
+    function getAnswersKey(name, dept) { return `answers_${name}_${dept}`; }
+    function getSubmittedKey(name, dept) { return `submitted_${name}_${dept}`; }
+
+    // ---------- 初始化题库 (优先从localStorage加载，否则用内置) ----------
+    function loadBankFromStorage() {
+        try {
+            const stored = localStorage.getItem(BANK_STORAGE_KEY);
+            if (stored) {
+                bank = JSON.parse(stored);
+                // 确保每个题型数组存在
+                if (!bank.single) bank.single = [];
+                if (!bank.multiple) bank.multiple = [];
+                if (!bank.judge) bank.judge = [];
+                if (!bank.fill) bank.fill = [];
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function saveBankToStorage() {
+        try {
+            localStorage.setItem(BANK_STORAGE_KEY, JSON.stringify(bank));
+        } catch (e) {}
+    }
+
+    // 内置默认题库 (无简答)
+    function initDefaultBank() {
+        bank = { single: [], multiple: [], judge: [], fill: [] };
+        for (let i = 1; i <= 30; i++) {
+            let q = `示例单选${i}：以下哪个是编程语言？`;
+            let opts = ['A. Python','B. HTML','C. CSS','D. JSON'];
+            let ans = 'A';
+            if (i%4===0) { q='HTTP默认端口？'; opts=['A.80','B.443','C.8080','D.22']; ans='A'; }
+            else if (i%5===0) { q='关系型数据库是？'; opts=['A.MongoDB','B.Redis','C.MySQL','D.Cassandra']; ans='C'; }
+            bank.single.push({ type:'single', question: q, options: opts, answer: ans, score: 2 });
+        }
+        for (let i = 1; i <= 20; i++) {
+            let q = `多选${i}：前端框架？`;
+            let opts = ['A.Vue','B.Django','C.React','D.Spring'];
+            let ans = ['A','C'];
+            if (i%4===0) { q='NoSQL?'; opts=['A.MongoDB','B.MySQL','C.Cassandra','D.Redis']; ans=['A','C','D']; }
+            bank.multiple.push({ type:'multiple', question: q, options: opts, answer: ans, score: 4 });
+        }
+        for (let i = 1; i <= 20; i++) {
+            let q = `判断${i}：Java是编译型。`; let ans='正确';
+            if (i%2===0) { q='1+1=3'; ans='错误'; }
+            bank.judge.push({ type:'judge', question: q, options:['正确','错误'], answer: ans, score: 1 });
+        }
+        for (let i = 1; i <= 20; i++) {
+            let q = `填空${i}：Java创始人_____。`; let ans='James Gosling';
+            if (i%3===0) { q='MySQL默认端口_____。'; ans='3306'; }
+            bank.fill.push({ type:'fill', question: q, answer: ans, score: 2 });
+        }
+        // 保存到存储，作为永久题库
+        saveBankToStorage();
+    }
+
+    // 加载题库：优先取存储，没有则生成默认
+    if (!loadBankFromStorage()) {
+        initDefaultBank();
+    }
+
+    // ---------- 本地记录 ----------
+    function loadRecords() { try { const s = localStorage.getItem(RECORDS_KEY); if (s) scoreRecords = JSON.parse(s); } catch {} }
+    function saveRecords() { localStorage.setItem(RECORDS_KEY, JSON.stringify(scoreRecords)); }
+    loadRecords();
+
+    // ---------- 工具函数 ----------
+    function getRandomItems(arr, count) {
+        if (!arr.length) return [];
+        if (count >= arr.length) return arr.slice();
+        const copy = arr.slice();
+        for (let i=copy.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [copy[i],copy[j]]=[copy[j],copy[i]]; }
+        return copy.slice(0, count);
+    }
+
+    // 生成试卷 (按题型顺序)
+    function generatePaper() {
+        return [
+            ...getRandomItems(bank.single, config.single).map(q => ({ ...q, _tempId: Math.random() })),
+            ...getRandomItems(bank.multiple, config.multiple).map(q => ({ ...q, _tempId: Math.random() })),
+            ...getRandomItems(bank.judge, config.judge).map(q => ({ ...q, _tempId: Math.random() })),
+            ...getRandomItems(bank.fill, config.fill).map(q => ({ ...q, _tempId: Math.random() }))
+        ];
+    }
+
+    function calcTotalScore() { return currentPaper.reduce((acc, q) => acc + (q.score || 0), 0); }
+
+    // ---------- 存储答案和试卷 ----------
+    function savePaperToStorage(name, dept, paper) {
+        const key = getPaperKey(name, dept);
+        localStorage.setItem(key, JSON.stringify(paper));
+    }
+
+    function loadPaperFromStorage(name, dept) {
+        const key = getPaperKey(name, dept);
+        const data = localStorage.getItem(key);
+        return data ? JSON.parse(data) : null;
+    }
+
+    function saveAnswersToStorage(name, dept, answers) {
+        const key = getAnswersKey(name, dept);
+        localStorage.setItem(key, JSON.stringify(answers));
+    }
+
+    function loadAnswersFromStorage(name, dept) {
+        const key = getAnswersKey(name, dept);
+        const data = localStorage.getItem(key);
+        return data ? JSON.parse(data) : [];
+    }
+
+    function markSubmitted(name, dept) {
+        const key = getSubmittedKey(name, dept);
+        localStorage.setItem(key, 'true');
+    }
+
+    function hasSubmitted(name, dept) {
+        const key = getSubmittedKey(name, dept);
+        return localStorage.getItem(key) === 'true';
+    }
+
+    function clearExamStorage(name, dept) {
+        localStorage.removeItem(getPaperKey(name, dept));
+        localStorage.removeItem(getAnswersKey(name, dept));
+        // 不删除提交标记，因为提交标记是永久性的
+    }
+
+    // 收集当前答案 (基于DOM)
+    function collectAnswersFromDOM() {
+        const cards = document.querySelectorAll('.question-card');
+        const answers = [];
+        cards.forEach((card, idx) => {
+            const type = currentPaper[idx].type;
+            let ans = null;
+            if (type === 'single' || type === 'judge') {
+                const sel = card.querySelector('input[type="radio"]:checked');
+                ans = sel ? sel.value : '';
+            } else if (type === 'multiple') {
+                const checked = card.querySelectorAll('input[type="checkbox"]:checked');
+                ans = Array.from(checked).map(cb => cb.value);
+            } else if (type === 'fill') {
+                const inp = card.querySelector('.fill-input');
+                ans = inp ? inp.value : '';
+            }
+            answers.push(ans);
+        });
+        return answers;
+    }
+
+    // 根据存储的答案填充DOM
+    function populateAnswersFromStorage(name, dept) {
+        const storedAnswers = loadAnswersFromStorage(name, dept);
+        if (!storedAnswers || storedAnswers.length === 0) return;
+        const cards = document.querySelectorAll('.question-card');
+        cards.forEach((card, idx) => {
+            const ans = storedAnswers[idx];
+            if (ans === undefined || ans === null) return;
+            const type = currentPaper[idx].type;
+            if (type === 'single' || type === 'judge') {
+                const radios = card.querySelectorAll('input[type="radio"]');
+                radios.forEach(radio => {
+                    if (radio.value === ans) radio.checked = true;
+                });
+            } else if (type === 'multiple' && Array.isArray(ans)) {
+                const checkboxes = card.querySelectorAll('input[type="checkbox"]');
+                checkboxes.forEach(cb => {
+                    if (ans.includes(cb.value)) cb.checked = true;
+                });
+            } else if (type === 'fill') {
+                const inp = card.querySelector('.fill-input');
+                if (inp) inp.value = ans;
+            }
+        });
+    }
+
+    // 渲染试卷 (带答案恢复)
+    function renderPaperWithAnswers(name, dept) {
+        if (!currentPaper.length) {
+            paperContainer.innerHTML = `<div class="placeholder-message">⚠️ 请先点击「开始考试」</div>`;
+            return;
+        }
+        let html = '';
+        currentPaper.forEach((q, idx) => {
+            const typeLabels = { single:'【单选】', multiple:'【多选】', judge:'【判断】', fill:'【填空】' };
+            let optionsHtml = '';
+            if (q.type === 'single' || q.type === 'multiple') {
+                const inputType = q.type === 'single' ? 'radio' : 'checkbox';
+                const nameAttr = q.type === 'single' ? `s_${idx}` : `m_${idx}`;
+                q.options.forEach(opt => {
+                    const letter = opt.charAt(0);
+                    optionsHtml += `<label class="option-item"><input type="${inputType}" name="${nameAttr}" value="${letter}"> <span>${opt}</span></label>`;
+                });
+            } else if (q.type === 'judge') {
+                optionsHtml = `<div class="judge-group"><label><input type="radio" name="j_${idx}" value="正确"> 正确</label><label><input type="radio" name="j_${idx}" value="错误"> 错误</label></div>`;
+            } else if (q.type === 'fill') {
+                optionsHtml = `<input class="fill-input" type="text" data-idx="${idx}" placeholder="填写答案">`;
+            }
+            html += `<div class="question-card" data-index="${idx}" data-type="${q.type}"><div><span class="q-type">${typeLabels[q.type]||''}</span> <span class="q-score">${q.score}分</span></div><div class="q-text">${idx+1}. ${q.question}</div><div class="options">${optionsHtml}</div></div>`;
+        });
+        paperContainer.innerHTML = html;
+        document.querySelector('#totalScoreDisplay span').innerText = calcTotalScore();
+
+        // 恢复已保存的答案
+        populateAnswersFromStorage(name, dept);
+
+        // 添加自动保存答案的事件监听
+        attachAutoSave(name, dept);
+    }
+
+    // 自动保存答案 (事件委托)
+    function attachAutoSave(name, dept) {
+        const container = document.getElementById('paperContainer');
+        const saveHandler = () => {
+            const answers = collectAnswersFromDOM();
+            saveAnswersToStorage(name, dept, answers);
+        };
+        // 先移除旧的监听避免重复
+        container.removeEventListener('change', saveHandler);
+        container.addEventListener('change', saveHandler);
+        // 输入框的input事件也需要保存
+        container.removeEventListener('input', saveHandler);
+        container.addEventListener('input', saveHandler);
+    }
+
+    // 评分
+    function computeScore() {
+        if (!currentPaper.length) return 0;
+        let total = 0;
+        const cards = document.querySelectorAll('.question-card');
+        for (let i=0; i<currentPaper.length; i++) {
+            const q = currentPaper[i], card = cards[i];
+            let isCorrect = false;
+            if (q.type === 'single' || q.type === 'judge') {
+                const sel = card.querySelector('input[type="radio"]:checked');
+                const ans = sel ? sel.value : '';
+                isCorrect = (ans === q.answer);
+            } else if (q.type === 'multiple') {
+                const checked = card.querySelectorAll('input[type="checkbox"]:checked');
+                const vals = Array.from(checked).map(cb => cb.value).sort();
+                const correct = (q.answer || []).slice().sort();
+                isCorrect = vals.length === correct.length && vals.every((v,i) => v === correct[i]);
+            } else if (q.type === 'fill') {
+                const inp = card.querySelector('.fill-input');
+                const user = inp ? inp.value.trim().toLowerCase() : '';
+                isCorrect = (user === (q.answer || '').trim().toLowerCase());
+            }
+            if (isCorrect) { total += q.score; card.classList.add('mark-correct'); card.classList.remove('mark-wrong'); }
+            else { card.classList.add('mark-wrong'); card.classList.remove('mark-correct'); }
+        }
+        return total;
+    }
+
+    // 提交
+    function submitPaper() {
+        const name = document.getElementById('candidateName').value.trim();
+        const dept = document.getElementById('candidateDept').value.trim();
+        if (!name || !dept) { alert('请填写姓名和部门'); return; }
+        if (!currentPaper.length) { alert('请先开始考试'); return; }
+
+        // 检查是否已提交过
+        if (hasSubmitted(name, dept)) {
+            alert('您已经提交过答卷，不能再次提交。');
+            return;
+        }
+
+        const score = computeScore();
+        const total = calcTotalScore();
+        const record = { name, dept, score, total, time: new Date().toLocaleString('zh-CN', {hour12:false}) };
+        scoreRecords.push(record);
+        saveRecords();
+
+        // 标记已提交，并清除试卷和答案存储
+        markSubmitted(name, dept);
+        clearExamStorage(name, dept);
+
+        // 显示提交成功信息并自动退出考试状态
+        paperContainer.innerHTML = `<div class="placeholder-message">✅ 提交成功，已完成考试，感谢参与</div>`;
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('startExamBtn').disabled = true;
+
+        // 同时清空当前试卷，防止再次操作
+        currentPaper = [];
+
+        alert(`提交成功！得分：${score}/${total}`);
+        renderAdminTable();
+    }
+
+    // 开始考试
+    function startExam() {
+        const name = document.getElementById('candidateName').value.trim();
+        const dept = document.getElementById('candidateDept').value.trim();
+        if (!name || !dept) { alert('请先填写姓名和部门'); return; }
+
+        // 检查是否已提交过
+        if (hasSubmitted(name, dept)) {
+            alert('您已经参加过考试，不能再次开始。');
+            return;
+        }
+
+        // 检查是否已有未完成的试卷 (例如刷新页面后)
+        const existingPaper = loadPaperFromStorage(name, dept);
+        if (existingPaper) {
+            // 恢复试卷
+            currentPaper = existingPaper;
+        } else {
+            // 生成新试卷
+            currentPaper = generatePaper();
+            savePaperToStorage(name, dept, currentPaper);
+            // 初始化空答案
+            saveAnswersToStorage(name, dept, []);
+        }
+
+        renderPaperWithAnswers(name, dept);
+        document.getElementById('submitBtn').disabled = false;
+        document.getElementById('startExamBtn').disabled = true;
+    }
+
+    // 后台相关 ----------
+    function renderAdminTable() {
+        const tbody = document.getElementById('scoreTableBody');
+        tbody.innerHTML = '';
+        scoreRecords.forEach(r => {
+            tbody.insertAdjacentHTML('beforeend', `<tr><td>${r.name}</td><td>${r.dept}</td><td>${r.score}</td><td>${r.total}</td><td>${r.time}</td></tr>`);
+        });
+    }
+
+    function exportScores() {
+        if (!isLoggedIn) { alert('请先登录'); return; }
+        if (scoreRecords.length===0) { alert('无记录'); return; }
+        const wsData = [['姓名','部门','得分','总分','时间']];
+        scoreRecords.forEach(r => wsData.push([r.name, r.dept, r.score, r.total, r.time]));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(wsData), '成绩表');
+        XLSX.writeFile(wb, `考试成绩_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function importXlsx(file) {
+        if (!isLoggedIn) {
+            alert('只有后台管理员可以导入题库，请先登录');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type:'array'});
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header:1, defval:''});
+            if (rows.length<2) { alert('空文件'); return; }
+            const h = rows[0];
+            const typeIdx = h.indexOf('题型'); if(typeIdx<0){alert('缺少“题型”列');return;}
+            const qIdx = h.indexOf('题目'); if(qIdx<0){alert('缺少“题目”列');return;}
+            const optA = h.indexOf('选项A'), optB = h.indexOf('选项B'), optC = h.indexOf('选项C'), optD = h.indexOf('选项D');
+            const ansIdx = h.indexOf('答案'); if(ansIdx<0){alert('缺少“答案”列');return;}
+            const scoreIdx = h.indexOf('分值');
+            const newBank = { single: [], multiple: [], judge: [], fill: [] };
+            for (let i=1; i<rows.length; i++) {
+                const row = rows[i];
+                if (!row || row.length<2) continue;
+                const type = String(row[typeIdx]||'').trim().toLowerCase();
+                const question = String(row[qIdx]||'').trim();
+                if (!question) continue;
+                if (type.includes('简答') || type.includes('essay')) continue;
+
+                let options = [];
+                if (optA>=0 && row[optA]) options.push(`A. ${row[optA]}`);
+                if (optB>=0 && row[optB]) options.push(`B. ${row[optB]}`);
+                if (optC>=0 && row[optC]) options.push(`C. ${row[optC]}`);
+                if (optD>=0 && row[optD]) options.push(`D. ${row[optD]}`);
+                const answer = String(row[ansIdx]||'').trim();
+                let score = scoreIdx>=0? parseFloat(row[scoreIdx]) : NaN;
+                if (isNaN(score) || score<=0) {
+                    if (type.includes('单选')||type.includes('single')) score=2;
+                    else if (type.includes('多选')||type.includes('multiple')) score=4;
+                    else if (type.includes('判断')||type.includes('judge')) score=1;
+                    else if (type.includes('填空')||type.includes('fill')) score=2;
+                    else score=1;
+                }
+                if (type.includes('单选')||type.includes('single')) newBank.single.push({type:'single',question,options,answer,score});
+                else if (type.includes('多选')||type.includes('multiple')) {
+                    const ansArr = answer.split('').filter(c => /[A-D]/i.test(c)).map(c=>c.toUpperCase());
+                    newBank.multiple.push({type:'multiple',question,options,answer:ansArr,score});
+                } else if (type.includes('判断')||type.includes('judge')) newBank.judge.push({type:'judge',question,options:['正确','错误'],answer,score});
+                else if (type.includes('填空')||type.includes('fill')) newBank.fill.push({type:'fill',question,answer,score});
+                else newBank.single.push({type:'single',question,options,answer,score});
+            }
+            // 更新全局bank并保存到localStorage
+            bank = newBank;
+            saveBankToStorage();
+            alert('题库导入成功，已永久保存！');
+            // 如果当前有进行中的试卷，可以提示重新开始
+            if (currentPaper.length) {
+                if (confirm('题库已更新，是否重新开始考试？(当前进度会丢失)')) {
+                    const name = document.getElementById('candidateName').value.trim();
+                    const dept = document.getElementById('candidateDept').value.trim();
+                    if (name && dept) {
+                        clearExamStorage(name, dept);
+                        localStorage.removeItem(getSubmittedKey(name, dept));
+                    }
+                    currentPaper = [];
+                    renderPaperWithAnswers(name, dept);
+                    document.getElementById('startExamBtn').disabled = false;
+                    document.getElementById('submitBtn').disabled = true;
+                }
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    // 登录相关
+    const modal = document.getElementById('loginModal');
+    const loginConfirm = document.getElementById('loginConfirmBtn');
+    const loginCancel = document.getElementById('loginCancelBtn');
+    const viewAdminBtn = document.getElementById('viewAdminBtn');
+    const adminPanel = document.getElementById('adminPanel');
+    const logoutBtn = document.getElementById('logoutAdminBtn');
+    const hideAdminBtn = document.getElementById('hideAdminBtn');
+
+    function showLoginModal() { modal.style.display = 'flex'; }
+    function hideLoginModal() { modal.style.display = 'none'; }
+
+    function checkLogin() { const s = sessionStorage.getItem('exam_login'); isLoggedIn = (s === '1'); }
+    function setLoggedIn(flag) {
+        isLoggedIn = flag;
+        if (flag) sessionStorage.setItem('exam_login', '1');
+        else sessionStorage.removeItem('exam_login');
+    }
+    checkLogin();
+
+    viewAdminBtn.addEventListener('click', () => {
+        if (!isLoggedIn) { showLoginModal(); }
+        else { renderAdminTable(); adminPanel.style.display = 'block'; }
+    });
+
+    loginConfirm.addEventListener('click', () => {
+        const user = document.getElementById('loginUsername').value.trim();
+        const pwd = document.getElementById('loginPassword').value.trim();
+        if (user === '123456' && pwd === '654321') {
+            setLoggedIn(true);
+            hideLoginModal();
+            renderAdminTable();
+            adminPanel.style.display = 'block';
+        } else alert('账号或密码错误');
+    });
+    loginCancel.addEventListener('click', hideLoginModal);
+    window.addEventListener('click', (e) => { if (e.target === modal) hideLoginModal(); });
+
+    logoutBtn.addEventListener('click', () => { setLoggedIn(false); adminPanel.style.display = 'none'; alert('已退出后台'); });
+    hideAdminBtn.addEventListener('click', () => { adminPanel.style.display = 'none'; });
+
+    // 绑定事件
+    const startBtn = document.getElementById('startExamBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const paperContainer = document.getElementById('paperContainer');
+    const fileInput = document.getElementById('xlsxUpload');
+
+    startBtn.addEventListener('click', startExam);
+    submitBtn.addEventListener('click', submitPaper);
+
+    fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            importXlsx(file);
+            e.target.value = '';
+        }
+    });
+
+    document.getElementById('exportScoresBtn').addEventListener('click', exportScores);
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        if (!isLoggedIn) { alert('请先登录'); return; }
+        if (confirm('清空所有成绩记录？')) { scoreRecords = []; saveRecords(); renderAdminTable(); }
+    });
+
+    document.getElementById('downloadTemplateBtn').addEventListener('click', () => {
+        const tmpl = [['题型','题目','选项A','选项B','选项C','选项D','答案','分值'],
+                      ['单选题','以下哪个是编程语言？','Python','HTML','CSS','JSON','A','2'],
+                      ['多选题','哪些是前端框架？','Vue','Django','React','Spring','A,C','4'],
+                      ['判断题','Java是编译型语言。','','','','','正确','1'],
+                      ['填空题','Java创始人是_____。','','','','','James Gosling','2']];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(tmpl), '模板');
+        XLSX.writeFile(wb, '题库模板.xlsx');
+    });
+
+    // 页面加载时检查是否有未完成考试
+    window.addEventListener('load', () => {
+        const name = document.getElementById('candidateName').value.trim();
+        const dept = document.getElementById('candidateDept').value.trim();
+        if (name && dept) {
+            const existingPaper = loadPaperFromStorage(name, dept);
+            if (existingPaper && !hasSubmitted(name, dept)) {
+                // 存在未完成的试卷，自动恢复
+                currentPaper = existingPaper;
+                renderPaperWithAnswers(name, dept);
+                submitBtn.disabled = false;
+                startBtn.disabled = true;
+            } else if (hasSubmitted(name, dept)) {
+                // 已提交过，显示完成信息
+                paperContainer.innerHTML = `<div class="placeholder-message">✅ 您已完成考试，感谢参与</div>`;
+                startBtn.disabled = true;
+                submitBtn.disabled = true;
+            }
+        }
+    });
+})();
+</script>
+</body>
+</html>
